@@ -33,12 +33,17 @@ If other devices can't open the page, allow incoming connections for Docker in t
 ```sh
 cp .env.example .env                       # fill in your interface, subnet and four free IPs
 sudo ./bridge-lab/setup-loopback.sh --persist
-docker compose -f docker-compose.yml -f docker-compose.lab.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.lab.yml --profile ideon up -d --build
 ```
 
+**Run one profile at a time.** `--profile` picks the bridge: `ideon`, `eversolo`, `nadac` or
+`antipodes`. Without it only the probe starts. Before switching, stop the current bridge with
+`docker compose -f docker-compose.yml -f docker-compose.lab.yml --profile ideon stop bridge-ideon`.
+This keeps the load on your Core small and makes results easy to attribute.
+
 The image build downloads the official Roon Bridge from Roon Labs. In Roon › Settings › Audio you'll
-then see four Roon Bridge hosts: `roocky-ideon`, `roocky-eversolo`, `roocky-nadac`, `roocky-antipodes`.
-For each one, enable the **Loopback** device, name the zone like its host, set the limits shown on
+then see the Roon Bridge host for that profile (`roocky-ideon`, `roocky-eversolo`, `roocky-nadac` or
+`roocky-antipodes`). Enable the **Loopback** device, name the zone like its host, set the limits shown on
 roocky's **Bridges** tab in Device Setup, and set volume to **Fixed**.
 
 Then on the **Signal lab** tab: make a test WAV, copy it into a folder Roon watches, play it on a lab
