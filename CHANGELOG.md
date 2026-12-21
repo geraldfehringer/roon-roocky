@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Bridges tab and bridge lab run one profile at a time (`--profile <name>`); nothing starts all four.
+- Demo mode is fully offline: the real probe refuses requests while the demo runs, and probe
+  detection can no longer replace the demo probe.
 - docs: add security, account and Roon terms notes (docs/security.md).
 
 ## 1.0.0

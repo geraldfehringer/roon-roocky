@@ -14,6 +14,7 @@
     session: null, demo: false, probe: null, probeBase: null,
     results: { latency: null, soak: null, transport: null, network: {}, signal: {} },
     zoneProfile: loadJSON("roocky.zoneProfile", {}),
+    activeProfile: loadJSON("roocky.activeProfile", null),
     soak: null, latRun: null
   };
   function loadJSON(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (_) { return d; } }
@@ -421,7 +422,9 @@
   // ---------------- bridges ----------------
   function renderBridges() {
     const zs = S.session ? S.session.zoneList() : [];
-    $("profileCards").innerHTML = PROFILES.map((p) => {
+    if (!PROFILES.some((p) => p.id === S.activeProfile)) S.activeProfile = PROFILES[0].id;
+    $("activeProfile").innerHTML = PROFILES.map((p) => `<option value="${p.id}" ${p.id === S.activeProfile ? "selected" : ""}>${esc(p.name)}</option>`).join("");
+    $("profileCards").innerHTML = PROFILES.filter((p) => p.id === S.activeProfile).map((p) => {
       const mapped = zs.filter((z) => profileFor(z) === p);
       const opts = `<option value="">Auto-match by name</option>` + zs.map((z) => `<option value="${esc(z.zone_id)}" ${S.zoneProfile[z.zone_id] === p.id ? "selected" : ""}>${esc(z.display_name)}</option>`).join("");
       return `<div class="profile">
@@ -459,6 +462,7 @@
     }).join("");
   }
   $("bwLink").addEventListener("change", renderBudget);
+  $("activeProfile").addEventListener("change", (e) => { S.activeProfile = e.target.value; saveJSON("roocky.activeProfile", S.activeProfile); renderBridges(); });
 
   // ---------------- probe ----------------
   function setProbePill(ok, text) { const p = $("probePill"); p.className = "pill " + (ok ? "ok" : ""); p.textContent = text; $("probeMissing").hidden = ok; }
@@ -468,13 +472,17 @@
       try {
         const ctl = new AbortController(); setTimeout(() => ctl.abort(), 1500);
         const r = await fetch(b + "/api/health", { signal: ctl.signal });
+        if (S.demo) return;   // the demo keeps its own fake probe
         if (r.ok) { const j = await r.json(); if (j.roocky) { S.probeBase = b; S.probe = realProbe(b); setProbePill(true, `Probe ${j.version}`); return; } }
       } catch (_) {}
     }
+    if (S.demo) return;
     S.probe = null; setProbePill(false, "Probe: not running");
   }
   function realProbe(base) {
+    const guard = () => { if (S.demo) throw new Error("Demo mode: roocky sends nothing to your network."); };
     const post = async (path, body) => {
+      guard();
       const r = await fetch(base + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
       const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText); return j;
     };
@@ -483,7 +491,7 @@
       ports: (host) => post("/api/ports", { host }),
       ping: (host) => post("/api/ping", { host, count: 100, intervalMs: 200 }),
       tcp: (host, port) => post("/api/tcprtt", { host, port, count: 100, intervalMs: 100 }),
-      alsa: async () => { const r = await fetch(base + "/api/alsa"); return r.json(); },
+      alsa: async () => { guard(); const r = await fetch(base + "/api/alsa"); return r.json(); },
       capture: (card, seconds) => post("/api/capture", { card, seconds })
     };
   }

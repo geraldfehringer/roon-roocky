@@ -2,7 +2,9 @@
 # (macvlan) and virtual sound card (snd-aloop). Linux host on wired Ethernet only.
 #   cp .env.example .env   # then fill in your network
 #   sudo ./bridge-lab/setup-loopback.sh --persist
-#   docker compose -f docker-compose.yml -f docker-compose.lab.yml up -d --build
+#   docker compose -f docker-compose.yml -f docker-compose.lab.yml --profile ideon up -d --build
+# Start ONE bridge profile at a time (ideon, eversolo, nadac or antipodes). Without a
+# --profile flag only the probe starts. Stop it again before switching to another profile.
 name: roocky
 
 x-bridge: &bridge
@@ -18,6 +20,7 @@ services:
 
   bridge-ideon:
     <<: *bridge
+    profiles: [ideon]
     hostname: roocky-ideon
     devices: ["/dev/snd/controlC10", "/dev/snd/pcmC10D0p", "/dev/snd/timer"]
     networks: { roocky_lan: { ipv4_address: "${LAB_IP_IDEON:?set LAB_IP_IDEON in .env}" } }
@@ -25,6 +28,7 @@ services:
 
   bridge-eversolo:
     <<: *bridge
+    profiles: [eversolo]
     hostname: roocky-eversolo
     devices: ["/dev/snd/controlC11", "/dev/snd/pcmC11D0p", "/dev/snd/timer"]
     networks: { roocky_lan: { ipv4_address: "${LAB_IP_EVERSOLO:?set LAB_IP_EVERSOLO in .env}" } }
@@ -32,6 +36,7 @@ services:
 
   bridge-nadac:
     <<: *bridge
+    profiles: [nadac]
     hostname: roocky-nadac
     devices: ["/dev/snd/controlC12", "/dev/snd/pcmC12D0p", "/dev/snd/timer"]
     networks: { roocky_lan: { ipv4_address: "${LAB_IP_NADAC:?set LAB_IP_NADAC in .env}" } }
@@ -39,6 +44,7 @@ services:
 
   bridge-antipodes:
     <<: *bridge
+    profiles: [antipodes]
     hostname: roocky-antipodes
     devices: ["/dev/snd/controlC13", "/dev/snd/pcmC13D0p", "/dev/snd/timer"]
     networks: { roocky_lan: { ipv4_address: "${LAB_IP_ANTIPODES:?set LAB_IP_ANTIPODES in .env}" } }

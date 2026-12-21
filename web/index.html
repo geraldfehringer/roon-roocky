@@ -147,6 +147,8 @@
     <h2>Bridge profiles</h2>
     <p>Each profile holds the published limits of a Roon Ready device you want to mimic. Match it to a zone: a real device, or a roocky bridge-lab container (a real Roon Bridge running in Docker, set to the same limits in Roon). roocky then reads back the zone's settings and works out the network load at the device's peak format.</p>
   </div>
+  <p class="small"><label>Profile under test <select id="activeProfile"></select></label>
+    <span class="muted">One profile at a time. In the bridge lab, start only the matching bridge so the Core never gets several new endpoints at once.</span></p>
   <div id="profileCards" class="profiles"></div>
   <h3>Network budget</h3>
   <div class="controls">
