@@ -375,48 +375,67 @@
       const iv = setInterval(() => { const v = pred(); if (v) { clearInterval(iv); resolve(performance.now() - t0); } else if (performance.now() - t0 > timeout) { clearInterval(iv); resolve(null); } }, 10);
     });
   }
+  $("trStop").addEventListener("click", () => { if (S.trRun) { S.trRun.stopped = true; $("trMsg").textContent = "Stopping after the current step…"; } });
   $("trRun").addEventListener("click", async () => {
-    if (!ready()) return;
-    const zid = $("trZone").value, z = () => S.session.zones[zid];
+    if (!ready() || S.trRun) return;
+    const zid = $("trZone").value, z = () => S.session && S.session.zones[zid];
     if (!z()) return;
     $("trMsg").textContent = "";
     if (z().state !== "playing") { $("trMsg").textContent = `${z().display_name} isn't playing. Start music on it in Roon, then run the test.`; return; }
     const cycles = +$("trCycles").value || 5, doSeek = $("trSeek").checked;
-    const rows = []; $("trRun").disabled = true;
-    S.session.setStatus(`Transport test on ${z().display_name}`);
+    const run = { stopped: false }; S.trRun = run;
+    const halt = () => run.stopped || !S.session || S.session !== session;
+    const session = S.session;
+    const rows = []; $("trRun").disabled = true; $("trStop").disabled = false;
+    session.setStatus(`Transport test on ${z().display_name}`);
     const tb = $("trTable").tBodies[0]; tb.innerHTML = "";
-    for (let i = 1; i <= cycles; i++) {
-      const row = { i };
-      let t = performance.now(); await S.session.control(zid, "pause"); row.pauseAck = performance.now() - t;
-      row.paused = await waitFor(() => z() && z().state === "paused", 5000); row.paused = row.paused != null ? row.paused + row.pauseAck : null;
-      await sleep(1200);
-      const seek0 = zoneTrack[zid]?.lastSeek;
-      const tPlay = performance.now(); await S.session.control(zid, "play"); row.playAck = performance.now() - tPlay;
-      // both waits measure from the Play command
-      const pPlaying = waitFor(() => z() && z().state === "playing", 8000).then((v) => (v == null ? null : performance.now() - tPlay));
-      const pSound = waitFor(() => zoneTrack[zid] && zoneTrack[zid].lastSeek !== seek0 && z() && z().state === "playing", 10000).then((v) => (v == null ? null : performance.now() - tPlay));
-      [row.playing, row.sound] = await Promise.all([pPlaying, pSound]);
-      if (doSeek) {
-        await sleep(1500);
-        const before = zoneTrack[zid]?.lastSeek ?? 0;
-        // jump back 20 s if we can, else forward, so we never run off the end of the track
-        const target = before > 25 ? before - 20 : before + 20;
-        t = performance.now(); await S.session.seek(zid, "absolute", target);
-        // settled = position reported near the target and then advancing again
-        let landed = null;
-        const st = await waitFor(() => { const s = zoneTrack[zid]?.lastSeek; if (s == null) return false; if (landed == null && Math.abs(s - target) <= 2) landed = s; return landed != null && s > landed; }, 10000);
-        row.seek = st;
+    let error = null;
+    try {
+      for (let i = 1; i <= cycles && !halt(); i++) {
+        const row = { i };
+        let t = performance.now(); await session.control(zid, "pause"); row.pauseAck = performance.now() - t;
+        row.paused = await waitFor(() => halt() || (z() && z().state === "paused"), 5000); row.paused = row.paused != null ? row.paused + row.pauseAck : null;
+        await sleep(1200);
+        // always resume, even when stopping, so the zone is never left paused
+        const seek0 = zoneTrack[zid]?.lastSeek;
+        const tPlay = performance.now(); await session.control(zid, "play"); row.playAck = performance.now() - tPlay;
+        if (halt()) break;
+        // both waits measure from the Play command
+        const pPlaying = waitFor(() => halt() || (z() && z().state === "playing"), 8000).then((v) => (v == null ? null : performance.now() - tPlay));
+        const pSound = waitFor(() => halt() || (zoneTrack[zid] && zoneTrack[zid].lastSeek !== seek0 && z() && z().state === "playing"), 10000).then((v) => (v == null ? null : performance.now() - tPlay));
+        [row.playing, row.sound] = await Promise.all([pPlaying, pSound]);
+        if (halt()) break;
+        if (doSeek) {
+          await sleep(1500);
+          if (halt()) break;
+          const before = zoneTrack[zid]?.lastSeek ?? 0;
+          // jump back 20 s if we can, else forward, so we never run off the end of the track
+          const target = before > 25 ? before - 20 : before + 20;
+          t = performance.now(); await session.seek(zid, "absolute", target);
+          // settled = position reported near the target and then advancing again
+          let landed = null;
+          row.seek = await waitFor(() => { if (halt()) return true; const s = zoneTrack[zid]?.lastSeek; if (s == null) return false; if (landed == null && Math.abs(s - target) <= 2) landed = s; return landed != null && s > landed; }, 10000);
+          if (halt()) break;
+        }
+        rows.push(row);
+        tb.insertAdjacentHTML("beforeend", `<tr><td>${i}</td><td class="num">${fmt.ms(row.pauseAck)}</td><td class="num">${fmt.ms(row.paused)}</td><td class="num">${fmt.ms(row.playAck)}</td><td class="num">${fmt.ms(row.playing)}</td><td class="num">${fmt.ms(row.sound)}</td><td class="num">${doSeek ? fmt.ms(row.seek) : "–"}</td></tr>`);
+        for (let w = 0; w < 20 && !halt(); w++) await sleep(100);
       }
-      rows.push(row);
-      tb.insertAdjacentHTML("beforeend", `<tr><td>${i}</td><td class="num">${fmt.ms(row.pauseAck)}</td><td class="num">${fmt.ms(row.paused)}</td><td class="num">${fmt.ms(row.playAck)}</td><td class="num">${fmt.ms(row.playing)}</td><td class="num">${fmt.ms(row.sound)}</td><td class="num">${doSeek ? fmt.ms(row.seek) : "–"}</td></tr>`);
-      await sleep(2000);
+    } catch (e) {
+      error = e;
+      // best effort: never leave the zone paused because of roocky
+      try { if (S.session === session && z() && z().state === "paused") await session.control(zid, "play"); } catch (_) {}
+    } finally {
+      S.trRun = null; $("trRun").disabled = false; $("trStop").disabled = true;
     }
-    const r = { zone: z()?.display_name, rows, pause: summarize(rows.map((r) => r.pauseAck)), play: summarize(rows.map((r) => r.playAck)), sound: summarize(rows.map((r) => r.sound)), seek: summarize(rows.map((r) => r.seek)) };
+    if (error) { $("trMsg").textContent = `Transport test ended: ${error.message}. The Core may not be answering.`; return; }
+    if (run.stopped) $("trMsg").textContent = `Stopped after ${rows.length} of ${cycles} cycles.`;
+    if (!rows.length) return;
+    const r = { zone: z()?.display_name, rows, stopped: run.stopped, pause: summarize(rows.map((r) => r.pauseAck)), play: summarize(rows.map((r) => r.playAck)), sound: summarize(rows.map((r) => r.sound)), seek: summarize(rows.map((r) => r.seek)) };
     S.results.transport = r;
     $("trPause").textContent = fmt.ms(r.pause.p50); $("trPlay").textContent = fmt.ms(r.play.p50);
     $("trSound").textContent = fmt.ms(r.sound.p50); $("trSeekV").textContent = fmt.ms(r.seek.p50);
-    $("trRun").disabled = false;
-    S.session.setStatus(`Transport: time to sound p50 ${fmt.ms(r.sound.p50)}`);
+    if (S.session === session) session.setStatus(`Transport: time to sound p50 ${fmt.ms(r.sound.p50)}`);
   });
 
   // ---------------- bridges ----------------

@@ -43,6 +43,16 @@ try {
   await p.waitForFunction(() => !document.getElementById("trRun").disabled, null, { timeout: 40000 });
   if ((await p.textContent("#trSound")) === "–") fail("no time-to-sound measured");
 
+  // Stop must end a long run quickly and leave the zone playing
+  await p.fill("#trCycles", "50");
+  await p.click("#trRun");
+  await p.waitForTimeout(1500);
+  if (await p.isDisabled("#trStop")) fail("Stop not enabled during transport test");
+  await p.click("#trStop");
+  await p.waitForFunction(() => !document.getElementById("trRun").disabled, null, { timeout: 15000 });
+  if (!/Stopped after/.test(await p.textContent("#trMsg"))) fail("stop message missing: " + (await p.textContent("#trMsg")));
+  if (!(await p.isDisabled("#trStop"))) fail("Stop still enabled after stop");
+
   await p.evaluate(() => (location.hash = "#signal"));
   await p.click("#sigPlay");
   await p.waitForTimeout(1500);
