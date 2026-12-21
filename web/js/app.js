@@ -486,7 +486,8 @@
   // ---------------- probe ----------------
   function setProbePill(ok, text) { const p = $("probePill"); p.className = "pill " + (ok ? "ok" : ""); p.textContent = text; $("probeMissing").hidden = ok; }
   async function detectProbe() {
-    const bases = location.protocol.startsWith("http") ? [location.origin, "http://localhost:8686"] : ["http://localhost:8686"];
+    // the probe API only answers the page it serves itself (same origin)
+    const bases = location.protocol.startsWith("http") ? [location.origin] : [];
     for (const b of bases) {
       try {
         const ctl = new AbortController(); setTimeout(() => ctl.abort(), 1500);

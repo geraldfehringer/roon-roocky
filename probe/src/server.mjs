@@ -12,10 +12,10 @@ const VERSION = "1.0.0";
 const PORT = +(process.env.ROOCKY_PORT || 8686);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB = process.env.ROOCKY_WEB || path.resolve(HERE, "../../web");
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".json": "application/json", ".png": "image/png" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".json": "application/json", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8" };
 
 function send(res, code, obj) {
-  res.writeHead(code, { "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "no-store" });
+  res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" });
   res.end(JSON.stringify(obj));
 }
 async function body(req) {
@@ -48,12 +48,14 @@ const routes = {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
-  if (req.method === "OPTIONS") {
-    res.writeHead(204, { "access-control-allow-origin": "*", "access-control-allow-methods": "GET,POST", "access-control-allow-headers": "content-type" });
-    return res.end();
-  }
   const route = routes[`${req.method} ${url.pathname}`];
-  if (route) {
+  if (route || url.pathname.startsWith("/api/")) {
+    // The API is only for the roocky page this probe serves. Refuse requests that another web
+    // page (any other origin) makes through the user's browser, and anything that isn't JSON.
+    const origin = req.headers.origin;
+    if (origin && origin !== `http://${req.headers.host}`) return send(res, 403, { error: "cross-origin requests are not allowed" });
+    if (req.method === "POST" && !String(req.headers["content-type"] || "").startsWith("application/json")) return send(res, 415, { error: "send application/json" });
+    if (!route) return send(res, 404, { error: "not found" });
     try { send(res, 200, await route(req.method === "POST" ? await body(req) : {})); }
     catch (e) { send(res, e.code && Number.isInteger(e.code) ? e.code : 500, { error: e.message }); }
     return;
@@ -62,7 +64,7 @@ const server = http.createServer(async (req, res) => {
   let p = decodeURIComponent(url.pathname);
   if (p.endsWith("/")) p += "index.html";
   const file = path.resolve(WEB, "." + p);
-  if (!file.startsWith(WEB)) return send(res, 403, { error: "forbidden" });
+  if (file !== WEB && !file.startsWith(WEB + path.sep)) return send(res, 403, { error: "forbidden" });
   try {
     const data = await fs.readFile(file);
     res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "no-cache" });
@@ -70,4 +72,5 @@ const server = http.createServer(async (req, res) => {
   } catch (_) { send(res, 404, { error: "not found" }); }
 });
 
-server.listen(PORT, "0.0.0.0", () => console.log(`roocky probe ${VERSION} on http://0.0.0.0:${PORT} (web: ${WEB})`));
+server.listen(PORT, process.env.ROOCKY_BIND || "0.0.0.0", () => console.log(`roocky probe ${VERSION} on port ${server.address().port}`));
+export { server };
