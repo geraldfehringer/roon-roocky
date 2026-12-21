@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- docs: add security, account and Roon terms notes (docs/security.md).
+
 ## 1.0.0
 
 First public version: web app (control latency, stream soak, transport, bridge profiles, report,

@@ -27,7 +27,7 @@ Then in Roon, go to **Settings › Extensions** and click **Enable** next to roo
 No Docker? Serve the `web/` folder with any static web server (for example `python3 -m http.server 8686`
 inside `web/`). Everything except the network and bridge-lab tests works that way.
 
-More: [setup](docs/setup.md) · [how it works](docs/architecture.md) · [bridge profiles](docs/bridge-profiles.md)
+More: [setup](docs/setup.md) · [how it works](docs/architecture.md) · [bridge profiles](docs/bridge-profiles.md) · [security & Roon terms](docs/security.md)
 
 ## Disclaimer
 
