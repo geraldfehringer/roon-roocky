@@ -60,7 +60,7 @@ const server = http.createServer(async (req, res) => {
     catch (e) { send(res, e.code && Number.isInteger(e.code) ? e.code : 500, { error: e.message }); }
     return;
   }
-  if (req.method !== "GET") return send(res, 404, { error: "not found" });
+  if (req.method !== "GET" && req.method !== "HEAD") return send(res, 404, { error: "not found" });
   let p = decodeURIComponent(url.pathname);
   if (p.endsWith("/")) p += "index.html";
   const file = path.resolve(WEB, "." + p);
@@ -68,7 +68,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const data = await fs.readFile(file);
     res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "no-cache" });
-    res.end(data);
+    res.end(req.method === "HEAD" ? undefined : data);
   } catch (_) { send(res, 404, { error: "not found" }); }
 });
 
