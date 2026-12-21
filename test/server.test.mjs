@@ -30,6 +30,8 @@ test("static files cannot escape the web folder and fonts are local", async () =
   const f = await fetch(base + "/fonts/Geist-Variable.woff2");
   assert.equal(f.status, 200);
   assert.equal(f.headers.get("content-type"), "font/woff2");
+  const h = await fetch(base + "/fonts/Geist-Variable.woff2", { method: "HEAD" });
+  assert.equal(h.status, 200);
   const html = await (await fetch(base + "/")).text();
   assert.ok(!/https?:\/\/(?!github\.com)[^"' ]+\.(googleapis|gstatic)/.test(html), "no third-party assets");
 });
