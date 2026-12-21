@@ -1,0 +1,7 @@
+# macOS (Docker Desktop) override: Docker Desktop has no real host networking, so the
+# probe publishes port 8686 instead. Multicast discovery won't work through Docker
+# Desktop's NAT; unicast discovery, port map, ping and TCP tests do.
+services:
+  probe:
+    network_mode: !reset null
+    ports: ["8686:8686"]

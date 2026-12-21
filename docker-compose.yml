@@ -1,0 +1,15 @@
+# roocky probe: the web app plus the network tests a browser can't run.
+#   Linux:  docker compose up -d --build
+#   macOS:  docker compose -f docker-compose.yml -f docker-compose.mac.yml up -d --build
+# Then open http://<this machine>:8686
+name: roocky
+
+services:
+  probe:
+    build: { context: ., dockerfile: probe/Dockerfile }
+    image: roocky/probe:latest
+    restart: unless-stopped
+    network_mode: host  # UDP multicast discovery and ping need the host's network
+    environment:
+      ROOCKY_PORT: "8686"
+

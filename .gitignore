@@ -1,0 +1,6 @@
+.env
+node_modules/
+*.zip
+*.wav
+.DS_Store
+roocky-report-*.json

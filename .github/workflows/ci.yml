@@ -1,0 +1,22 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm test
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f probe/Dockerfile -t roocky/probe:ci .
+      - run: |
+          docker run -d --name probe -p 8686:8686 roocky/probe:ci
+          for i in $(seq 1 20); do curl -fs localhost:8686/api/health && exit 0; sleep 1; done
+          docker logs probe; exit 1

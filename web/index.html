@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>roocky — Roon ROCK tester</title>
+<meta name="claude:search" content="roocky is a test bench for a Roon Core running Roon OS (ROCK). It connects through the official Roon Extension API to measure control latency, watch RAAT playback for stalls and rebuffers, time transport commands, and check bridge profiles, network discovery and bit-perfect delivery. It looks like a dark precision audio instrument with a layered strata timeline of every zone.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 40%22%3E%3Cpath d=%22M4 34 L14 10 L26 6 L40 12 L52 8 L60 34 Z%22 fill=%22%23141517%22/%3E%3Cpolyline points=%226,24 14,24 18,16 22,30 26,20 30,26 34,14 38,28 42,22 46,24 58,24%22 fill=%22none%22 stroke=%22%23ff4f00%22 stroke-width=%223%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#overview" aria-label="roocky home">
+    <svg viewBox="0 0 64 40" width="52" height="32" aria-hidden="true"><path d="M4 34 L14 10 L26 6 L40 12 L52 8 L60 34 Z" fill="currentColor" opacity=".18"/><path d="M4 34 L14 10 L26 6 L40 12 L52 8 L60 34 Z" fill="none" stroke="currentColor" stroke-width="2"/><polyline points="6,24 14,24 18,16 22,30 26,20 30,26 34,14 38,28 42,22 46,24 58,24" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>
+    <span>roocky</span>
+  </a>
+  <form id="connectForm" class="target" autocomplete="off">
+    <label for="host">Core</label>
+    <input id="host" name="host" value="" placeholder="ROCK IP, e.g. 192.168.1.50" inputmode="decimal" spellcheck="false">
+    <label for="port">API port</label>
+    <input id="port" name="port" value="9330" inputmode="numeric" class="port">
+    <button id="connectBtn" type="submit" class="primary">Connect</button>
+    <button id="demoBtn" type="button" class="ghost" title="Play with generated sample data, no Roon needed">Demo</button>
+  </form>
+  <div class="engines">
+    <span id="corePill" class="pill">Not connected</span>
+    <span id="probePill" class="pill" title="The optional Docker probe adds discovery, port, ping and bridge-lab capture tests">Probe: checking…</span>
+  </div>
+</header>
+
+<div id="demoBanner" class="demo-banner" hidden>Demo data: generated in your browser to show the interface. Nothing here was measured on your ROCK. <button id="demoExit" class="link">Leave demo</button></div>
+<div id="hostedNote" class="approval" hidden>This is a hosted preview. It can't reach your home network, so <b>Connect</b> won't find your ROCK from here. Press <b>Demo</b> to explore, and run roocky on your own network for real tests (see Setup).</div>
+<div id="approval" class="approval" hidden>
+  <strong>One step in Roon:</strong> open Roon › Settings › Extensions and click <em>Enable</em> next to <b>roocky</b>. roocky waits here and continues on its own.
+</div>
+
+<nav class="tabs scroll" aria-label="Sections">
+  <a href="#overview">Overview</a>
+  <a href="#latency">Control latency</a>
+  <a href="#soak">Stream soak</a>
+  <a href="#transport">Transport</a>
+  <a href="#bridges">Bridges</a>
+  <a href="#network">Network</a>
+  <a href="#signal">Signal lab</a>
+  <a href="#report">Report</a>
+  <a href="#help">Setup &amp; honesty</a>
+</nav>
+
+<main>
+<!-- OVERVIEW -->
+<section id="v-overview" class="view">
+  <div class="readouts">
+    <div class="readout big"><span class="k">roocky score</span><span class="v" id="ovScore">–</span><span class="s" id="ovScoreNote">Run tests to build a score</span></div>
+    <div class="readout"><span class="k">Control RTT p95</span><span class="v" id="ovRtt">–</span><span class="s" id="ovRttNote">Extension API round trip</span></div>
+    <div class="readout"><span class="k">Stalls / rebuffers</span><span class="v" id="ovStalls">–</span><span class="s" id="ovStallsNote">From the stream soak</span></div>
+    <div class="readout"><span class="k">Zones live</span><span class="v" id="ovZones">–</span><span class="s" id="ovZonesNote">Playing / total</span></div>
+  </div>
+  <div class="strata-wrap">
+    <div class="strata-head">
+      <div><h2>Live strata</h2>
+      <p>Every zone is a layer. Each tick is a position update from the Core; amber marks loading, red cracks are stalls, grey is idle. A healthy RAAT stream draws an even line of ticks once a second.</p></div>
+      <label>Window <select id="strataWin"><option value="1">1 min</option><option value="5" selected>5 min</option><option value="30">30 min</option></select></label>
+    </div>
+    <canvas id="strata" height="300" aria-label="Timeline of all zones"></canvas>
+    <div class="strata-legend"><span><i class="dot ok"></i>Position tick</span><span><i class="dot warn"></i>Loading</span><span><i class="dot bad"></i>Stall (no progress while playing)</span><span><i class="dot idle"></i>Paused / stopped</span></div>
+  </div>
+  <div class="grid2">
+    <div>
+      <h3>Zones and outputs</h3>
+      <table class="stack" id="zoneTable"><thead><tr><th>Zone</th><th>State</th><th>Now playing</th><th>Volume</th><th>Profile</th></tr></thead><tbody><tr><td colspan="5" class="muted">Connect to your Core or open the demo.</td></tr></tbody></table>
+    </div>
+    <div>
+      <h3>Event log</h3>
+      <ol id="log" class="log"></ol>
+    </div>
+  </div>
+</section>
+
+<!-- LATENCY -->
+<section id="v-latency" class="view" hidden>
+  <div class="intro">
+    <h2>Control-plane latency</h2>
+    <p>roocky sends small requests to the Core over the Extension API and times each answer. This covers the network path plus how fast Roon's API thread answers. On a wired LAN an idle ROCK usually answers in a few milliseconds; spikes during library scans or DSP-heavy playback show the Core is busy.</p>
+  </div>
+  <div class="controls">
+    <label>Requests <input id="latCount" type="number" value="300" min="10" max="5000"></label>
+    <label>Interval (ms) <input id="latInt" type="number" value="100" min="20" max="5000"></label>
+    <button id="latRun" class="primary">Run latency test</button>
+    <button id="latStop" class="ghost" disabled>Stop</button>
+  </div>
+  <div class="readouts">
+    <div class="readout"><span class="k">p50</span><span class="v" id="latP50">–</span></div>
+    <div class="readout"><span class="k">p95</span><span class="v" id="latP95">–</span></div>
+    <div class="readout"><span class="k">p99 / max</span><span class="v" id="latP99">–</span></div>
+    <div class="readout"><span class="k">Jitter (RFC 3550)</span><span class="v" id="latJit">–</span></div>
+    <div class="readout"><span class="k">Timeouts</span><span class="v" id="latLoss">–</span></div>
+  </div>
+  <svg id="latChart" class="chart" height="220" role="img" aria-label="Latency over time"></svg>
+  <svg id="latHist" class="chart" height="140" role="img" aria-label="Latency distribution"></svg>
+</section>
+
+<!-- SOAK -->
+<section id="v-soak" class="view" hidden>
+  <div class="intro">
+    <h2>Stream soak</h2>
+    <p>Start music on the zones you want to test, then run the soak. roocky watches every position update the Core sends and flags a <b>stall</b> when a playing zone stops advancing for more than 3 seconds, a <b>rebuffer</b> when a zone drops into loading mid-track, and a <b>dropout</b> when a zone or output vanishes. Roon reports position in whole seconds, so this catches audible interruptions, not single-sample glitches (the Signal lab does that).</p>
+  </div>
+  <div class="controls">
+    <label>Duration <select id="soakDur"><option value="5">5 min</option><option value="30" selected>30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="0">Until stopped</option></select></label>
+    <label>Stall threshold (s) <input id="soakThr" type="number" value="3" min="2" max="20" step="0.5"></label>
+    <button id="soakRun" class="primary">Start soak</button>
+    <button id="soakStop" class="ghost" disabled>Stop</button>
+    <span id="soakClock" class="clock">–</span>
+  </div>
+  <div id="soakZones" class="chips"></div>
+  <table class="stack" id="soakTable"><thead><tr><th>Zone</th><th>Played</th><th>Ticks</th><th>Tick jitter</th><th>Stalls</th><th>Rebuffers</th><th>Track changes (avg gap)</th><th>Dropouts</th><th>Verdict</th></tr></thead><tbody></tbody></table>
+</section>
+
+<!-- TRANSPORT -->
+<section id="v-transport" class="view" hidden>
+  <div class="intro">
+    <h2>Transport response</h2>
+    <p>This test controls the zone you pick: it pauses, resumes and seeks, and times each step. It interrupts listening, so pick a test zone. <b>Time to sound</b> is from the Play command until the Core reports the position moving again, which includes RAAT buffering on the bridge.</p>
+  </div>
+  <div class="controls">
+    <label>Zone <select id="trZone"></select></label>
+    <label>Cycles <input id="trCycles" type="number" value="5" min="1" max="50"></label>
+    <label class="check"><input id="trSeek" type="checkbox" checked> Include seek test</label>
+    <button id="trRun" class="primary">Run transport test</button>
+  </div>
+  <p id="trMsg" class="warn-text" role="status"></p>
+  <div class="readouts">
+    <div class="readout"><span class="k">Pause ack</span><span class="v" id="trPause">–</span></div>
+    <div class="readout"><span class="k">Play ack</span><span class="v" id="trPlay">–</span></div>
+    <div class="readout"><span class="k">Time to sound p50</span><span class="v" id="trSound">–</span></div>
+    <div class="readout"><span class="k">Seek settle p50</span><span class="v" id="trSeekV">–</span></div>
+  </div>
+  <table class="stack" id="trTable"><thead><tr><th>Cycle</th><th>Pause ack</th><th>Paused after</th><th>Play ack</th><th>Playing after</th><th>Time to sound</th><th>Seek settle</th></tr></thead><tbody></tbody></table>
+</section>
+
+<!-- BRIDGES -->
+<section id="v-bridges" class="view" hidden>
+  <div class="intro">
+    <h2>Bridge profiles</h2>
+    <p>Each profile holds the published limits of a Roon Ready device you want to mimic. Match it to a zone: a real device, or a roocky bridge-lab container (a real Roon Bridge running in Docker, set to the same limits in Roon). roocky then reads back the zone's settings and works out the network load at the device's peak format.</p>
+  </div>
+  <div id="profileCards" class="profiles"></div>
+  <h3>Network budget</h3>
+  <div class="controls">
+    <label>Link between ROCK and bridges <select id="bwLink">
+      <option value="94">Fast Ethernet 100 Mbit/s (≈94 usable)</option>
+      <option value="940" selected>Gigabit Ethernet (≈940 usable)</option>
+      <option value="250">Wi-Fi 5 at good range (≈250 real)</option>
+      <option value="500">Wi-Fi 6 at good range (≈500 real)</option>
+      <option value="60">Powerline / weak Wi-Fi (≈60 real)</option>
+    </select></label>
+  </div>
+  <div id="bwBars" class="bars"></div>
+  <p class="muted small">Stream sizes are payload × 1.08 for protocol overhead. RAAT's exact framing is not public, so treat this as an estimate.</p>
+</section>
+
+<!-- NETWORK -->
+<section id="v-network" class="view" hidden>
+  <div class="intro">
+    <h2>Network probe</h2>
+    <p>A web page cannot send UDP or open raw TCP sockets, so these tests need the roocky probe (Docker, see Setup). It checks Roon's discovery over multicast and unicast, which ports on the ROCK answer, and ICMP and TCP round trips.</p>
+  </div>
+  <div id="probeMissing" class="notice">Probe not found on this page's address. Start it with <code>docker compose up -d --build</code> (see docs/setup.md) and open roocky from <code>http://&lt;that machine&gt;:8686</code>.</div>
+  <div class="controls">
+    <button id="nwDiscover" class="primary">Discovery (SOOD)</button>
+    <button id="nwPorts" class="primary">Port map</button>
+    <button id="nwPing" class="primary">ICMP ping ×100</button>
+    <button id="nwTcp" class="primary">TCP connect RTT ×100</button>
+  </div>
+  <div class="grid2">
+    <div><h3>Discovery</h3><div id="nwDiscOut" class="out muted">Not run.</div></div>
+    <div><h3>Ports</h3><div id="nwPortsOut" class="out muted">Not run.</div></div>
+  </div>
+  <div class="readouts">
+    <div class="readout"><span class="k">ICMP p50 / p95</span><span class="v" id="nwPingV">–</span><span class="s" id="nwPingS"></span></div>
+    <div class="readout"><span class="k">ICMP loss</span><span class="v" id="nwLoss">–</span></div>
+    <div class="readout"><span class="k">TCP connect p50 / p95</span><span class="v" id="nwTcpV">–</span><span class="s" id="nwTcpS"></span></div>
+  </div>
+  <svg id="nwChart" class="chart" height="180" role="img" aria-label="Round-trip times"></svg>
+</section>
+
+<!-- SIGNAL LAB -->
+<section id="v-signal" class="view" hidden>
+  <div class="intro">
+    <h2>Signal lab: bit-perfect and glitch check</h2>
+    <p>Three steps. 1) Make test files here and copy them into a folder Roon watches. On a ROCK with an internal music drive that is the network share <code>\\&lt;rock-ip&gt;\Data\Storage\InternalStorage</code> (Mac: <code>smb://&lt;rock-ip&gt;/Data</code>). Roon imports them within a minute. 2) Play one on a bridge-lab zone. 3) The probe records what that Roon Bridge actually received and compares it sample by sample with the file: rate, format, bit-perfect yes/no, clicks, gaps, DoP and DSD integrity.</p>
+  </div>
+  <h3>1 · Test files</h3>
+  <div class="controls">
+    <label>Rate <select id="sigRate">
+      <option>44100</option><option>48000</option><option>88200</option><option selected>96000</option><option>176400</option><option>192000</option><option>352800</option><option>384000</option><option>705600</option><option>768000</option>
+    </select></label>
+    <label>Length <select id="sigLen"><option value="30">30 s</option><option value="60" selected>60 s</option><option value="180">3 min</option></select></label>
+    <button id="sigMake" class="primary">Make WAV</button>
+    <span id="sigInfo" class="muted"></span>
+  </div>
+  <p class="muted small">Left channel 1000 Hz, right 1500 Hz, both at −6.02 dBFS, 24-bit. Keep Roon's volume on the test zone fixed and DSP off for a bit-perfect result.</p>
+  <h3>2 · Play it</h3>
+  <div class="controls">
+    <label>Zone <select id="sigZone"></select></label>
+    <button id="sigPlay" class="primary">Find and play test tone</button>
+    <span id="sigPlayOut" class="muted"></span>
+  </div>
+  <h3>3 · Capture on the bridge lab</h3>
+  <div class="controls">
+    <button id="sigScan" class="primary">Scan lab bridges</button>
+    <label>Capture <select id="sigSecs"><option value="5">5 s</option><option value="10" selected>10 s</option><option value="30">30 s</option><option value="120">2 min</option></select></label>
+  </div>
+  <div id="labCards" class="profiles"><p class="muted">Needs the probe and the bridge lab (Linux host). Not scanned yet.</p></div>
+</section>
+
+<!-- REPORT -->
+<section id="v-report" class="view" hidden>
+  <div class="intro">
+    <h2>Report</h2>
+    <p>Everything measured in this session. Only tests you ran count toward the score; anything not run is shown as not tested rather than guessed.</p>
+  </div>
+  <div id="scoreBars" class="bars"></div>
+  <div class="controls">
+    <button id="repJson" class="primary">Download JSON</button>
+    <button id="repCopy" class="ghost">Copy summary</button>
+    <button id="repSave" class="ghost">Save to history</button>
+  </div>
+  <pre id="repText" class="out"></pre>
+  <h3>History on this browser</h3>
+  <table class="stack" id="histTable"><thead><tr><th>When</th><th>Core</th><th>Score</th><th>RTT p95</th><th>Stalls</th><th>Notes</th></tr></thead><tbody></tbody></table>
+</section>
+
+<!-- HELP -->
+<section id="v-help" class="view" hidden>
+  <div class="intro">
+    <h2>What runs where, and what it can honestly tell you</h2>
+  </div>
+  <div class="grid2 prose">
+    <div>
+      <h3>Browser only (Chrome)</h3>
+      <p>Open <code>index.html</code> from a local web server, or from the probe at <code>http://&lt;host&gt;:8686</code>. roocky talks to the Core through the official Roon Extension API over a WebSocket, the same API Roon's own extensions use. That gives you control latency, the stream soak, transport timing, zone and output inventory and the bridge planner.</p>
+      <p>Chrome may ask once to allow access to devices on your local network. Allow it. If the page is opened from a public https address, Chrome requires that prompt; from <code>localhost</code> it normally doesn't.</p>
+      <h3>Add the Docker probe for</h3>
+      <p>Discovery (Roon's SOOD over UDP 9003, multicast and unicast), the ROCK port map, ICMP and TCP round trips, and capture of the bridge lab. Browsers can't do UDP or raw sockets, so this can't move into the page.</p>
+      <h3>Bridge lab (Linux host)</h3>
+      <p>Runs the official Roon Bridge four times in Docker, each with its own LAN address (macvlan) and its own virtual sound card (ALSA loopback). In Roon they show up as <i>roocky-ideon</i>, <i>roocky-eversolo</i>, <i>roocky-nadac</i> and <i>roocky-antipodes</i>. You set each to its profile's limits in Device Setup, and the probe records what arrives.</p>
+    </div>
+    <div>
+      <h3>What a lab bridge is not</h3>
+      <p>RAAT is closed, and Roon Ready devices run Roon's certified SDK on the maker's own hardware and firmware. Nothing outside those devices can clone them. A lab bridge is a real RAAT endpoint configured to the same formats and limits, so it puts the same load on your ROCK and network, and exposes the same Core-side problems. It cannot show faults in the maker's firmware, clocking, USB stage or DAC.</p>
+      <h3>What each number means</h3>
+      <p><b>Control RTT</b> is Extension API round trip, not audio latency. <b>Stalls</b> come from Roon's once-a-second position reports. <b>Time to sound</b> is Roon's own view of when playback resumes. <b>Bit-perfect</b> is a sample-by-sample comparison at a lab bridge's input and is the strongest proof roocky has that the Core delivers the stream intact.</p>
+      <h3>Ports</h3>
+      <p>Roon 2.x listens on TCP 9330–9339 (9330 is the Extension API), uses UDP 9003 for discovery and TCP 55000 for ARC. Older builds also used 9100–9200. The probe reports what your ROCK actually answers.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">roocky 1.0 by gerihifi · uses the official Roon Extension API · not affiliated with Roon Labs · no warranty</footer>
+
+<script src="js/moo.js"></script>
+<script src="js/roon.js"></script>
+<script src="js/core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
