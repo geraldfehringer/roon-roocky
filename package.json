@@ -1,0 +1,25 @@
+{
+  "name": "roocky",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Test bench for a Roon Core (ROCK / Roon Server): control latency, stream stability, transport timing, discovery and bit-perfect checks",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node probe/src/server.mjs",
+    "test": "node --test \"test/*.test.mjs\"",
+    "test:e2e": "node test/e2e/ui.e2e.mjs"
+  },
+  "author": "gerihifi",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/geraldfehringer/roon-roocky.git"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1",
+    "ws": "^8.23.4"
+  }
+}

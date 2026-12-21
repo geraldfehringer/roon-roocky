@@ -1,0 +1,58 @@
+# roocky bridge lab: four official Roon Bridge instances, each with its own LAN address
+# (macvlan) and virtual sound card (snd-aloop). Linux host on wired Ethernet only.
+#   cp .env.example .env   # then fill in your network
+#   sudo ./bridge-lab/setup-loopback.sh --persist
+#   docker compose -f docker-compose.yml -f docker-compose.lab.yml up -d --build
+name: roocky
+
+x-bridge: &bridge
+  build: { context: ., dockerfile: bridge-lab/Dockerfile }
+  image: roocky/roon-bridge:latest
+  restart: unless-stopped
+  user: root            # Roon Bridge needs it to enumerate ALSA devices in Docker
+  group_add: [audio]
+
+services:
+  probe:
+    devices: ["/dev/snd:/dev/snd"]   # capture side of the lab loopback cards
+
+  bridge-ideon:
+    <<: *bridge
+    hostname: roocky-ideon
+    devices: ["/dev/snd/controlC10", "/dev/snd/pcmC10D0p", "/dev/snd/timer"]
+    networks: { roocky_lan: { ipv4_address: "${LAB_IP_IDEON:?set LAB_IP_IDEON in .env}" } }
+    volumes: ["lab-ideon:/var/roon"]
+
+  bridge-eversolo:
+    <<: *bridge
+    hostname: roocky-eversolo
+    devices: ["/dev/snd/controlC11", "/dev/snd/pcmC11D0p", "/dev/snd/timer"]
+    networks: { roocky_lan: { ipv4_address: "${LAB_IP_EVERSOLO:?set LAB_IP_EVERSOLO in .env}" } }
+    volumes: ["lab-eversolo:/var/roon"]
+
+  bridge-nadac:
+    <<: *bridge
+    hostname: roocky-nadac
+    devices: ["/dev/snd/controlC12", "/dev/snd/pcmC12D0p", "/dev/snd/timer"]
+    networks: { roocky_lan: { ipv4_address: "${LAB_IP_NADAC:?set LAB_IP_NADAC in .env}" } }
+    volumes: ["lab-nadac:/var/roon"]
+
+  bridge-antipodes:
+    <<: *bridge
+    hostname: roocky-antipodes
+    devices: ["/dev/snd/controlC13", "/dev/snd/pcmC13D0p", "/dev/snd/timer"]
+    networks: { roocky_lan: { ipv4_address: "${LAB_IP_ANTIPODES:?set LAB_IP_ANTIPODES in .env}" } }
+    volumes: ["lab-antipodes:/var/roon"]
+
+# Each lab bridge gets its own address on your LAN (macvlan), like a real streamer would,
+# so the ROCK sees four separate RAAT endpoints and discovery works as in real life.
+networks:
+  roocky_lan:
+    driver: macvlan
+    driver_opts: { parent: "${LAN_IF:?set LAN_IF in .env}" }
+    ipam:
+      config:
+        - subnet: "${LAN_SUBNET:?set LAN_SUBNET in .env}"
+          gateway: "${LAN_GATEWAY:?set LAN_GATEWAY in .env}"
+
+volumes: { lab-ideon: {}, lab-eversolo: {}, lab-nadac: {}, lab-antipodes: {} }
