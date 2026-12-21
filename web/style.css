@@ -1,3 +1,6 @@
+/* Geist and Geist Mono (SIL OFL 1.1, see fonts/OFL-Geist.txt), bundled so roocky makes no outside requests */
+@font-face{font-family:Geist;src:url(fonts/Geist-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url(fonts/GeistMono-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{color-scheme:light dark;
   --bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f6f6f7,#1c1d20);--ink:light-dark(#111214,#ececee);
   --mute:light-dark(#5c6068,#9a9ea7);--line:light-dark(#cfd1d6,#2c2e33);--accent:#ff4f00;

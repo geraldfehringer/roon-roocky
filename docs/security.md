@@ -24,6 +24,15 @@ answer for 10 seconds. The device serial number is dropped before anything reach
 The web interface also offers actions such as reboot, reinstall or formatting storage. roocky has
 no code path to any of them.
 
+## The probe
+
+- The probe's API only answers the roocky page it serves itself. Requests that another web page
+  makes through your browser (a different `Origin`) are refused, and so is anything that isn't JSON.
+- It only tests private IPv4 addresses (10.x, 172.16–31.x, 192.168.x) and runs one heavy test at a time.
+- It runs as root inside its container because ICMP ping and the ALSA loopback capture need it.
+  Expose port 8686 only on your home network, never to the internet.
+- roocky makes no outside requests: fonts are bundled (Geist, SIL OFL 1.1, `web/fonts/`).
+
 ## Rules for contributors
 
 - Never commit credentials, tokens, `.env` files, IP addresses, hostnames or
