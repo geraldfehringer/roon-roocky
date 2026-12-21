@@ -117,6 +117,22 @@
         { id: "RkAntip", index: 13, playback: { state: "closed" } }
       ] };
     },
+    async rockos() {
+      await new Promise((r) => setTimeout(r, 900));
+      const now = Math.floor(Date.now() / 1000), iso = (t) => new Date(t * 1000).toISOString();
+      const strip = []; for (let t = now - 86400; t <= now; t += 60) { const out = t > now - 30000 && t < now - 28200; strip.push([t, out ? null : lat(2.1, 0.4), out ? 1 : 0]); }
+      return { host: "192.168.1.50", demo: true, readAt: iso(now), errors: {},
+        system: { vendor: "Roon Labs", model: "ROCK (demo)", osVersion: "3.1 (demo)", roonVersion: "2.x (demo)", uptimeS: 86400 * 3 + 7200, roonUptimeS: 86400 * 3 + 7100, roonRunning: true, installDamaged: false, storageUnmounted: false,
+          internalStorage: { info: "1 TB SSD (demo)", mounted: true }, data: { usedKiB: 191680, totalKiB: 450942796 }, boot: { usedBytes: 0.7e9, sizeBytes: 16.9e9 }, usbDrives: 0 },
+        temp: { celsius: 38, mhz: 800, maxMhz: 5000 },
+        netdiag: { verdict: { status: "ok", title: "Network healthy (demo)" }, stages: [
+          { label: "Link", status: "ok", primary: "Wired", detail: "1 Gbps · full duplex" }, { label: "IP Address", status: "ok", primary: "192.168.1.50", detail: "DHCP · /24" },
+          { label: "Gateway", status: "ok", primary: "192.168.1.1", detail: "RTT 2.1 ms" }, { label: "DNS", status: "ok", primary: "192.168.1.1", detail: "Resolved in 20 ms" },
+          { label: "Internet", status: "ok", primary: "Reachable", detail: "0% loss" }, { label: "Roon Cloud", status: "ok", primary: "Connected", detail: "All services" }] },
+        nethistory: { eth0: { from: iso(now - 86400 * 4), to: iso(now), samples: 5760, intervalS: 60, partialLossSamples: 2, errors: 8, drops: 120,
+          outages: [{ start: iso(now - 86400 * 2), end: iso(now - 86400 * 2 + 1200), minutes: 20, linkDown: false }, { start: iso(now - 30000), end: iso(now - 28200), minutes: 30, linkDown: false }],
+          outageMinutes: 50, rtt24h: { p50: 2.1, p95: 2.9, max: 6 }, strip24h: strip } } };
+    },
     async capture(card) {
       await new Promise((r) => setTimeout(r, 1500));
       if (card === "RkIdeon") return { card, format: "S32_LE", rate: 96000, channels: 2, frames: 960000, kind: "pcm", toneLocked: true, bitPerfect: { checked: 959000, mismatches: 0, perfect: true }, glitches: [], silenceGaps: [], channelsOk: true, peakDbfs: -6.02 };

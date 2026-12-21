@@ -29,7 +29,7 @@
       el("text", { x: W / 2, y: H / 2, "text-anchor": "middle" }, svg).textContent = opts.empty || "No data yet";
       return;
     }
-    const xmax = Math.max(...all.map((p) => p.x), 1), xmin = Math.min(...all.map((p) => p.x), 0);
+    const xmax = Math.max(...all.map((p) => p.x), ...(opts.marks || []).map((m) => m.x), 1), xmin = Math.min(...all.map((p) => p.x), 0);
     const ymax = niceMax(opts.ymax ?? Math.max(...all.map((p) => p.y)) * 1.05);
     const sx = (x) => L + ((x - xmin) / (xmax - xmin || 1)) * (W - L - R);
     const sy = (y) => T + (1 - Math.min(y, ymax) / ymax) * (H - T - B);
@@ -39,6 +39,7 @@
       el("text", { x: L - 6, y: sy(y) + 4, "text-anchor": "end" }, svg).textContent = y >= 100 ? Math.round(y) : +y.toFixed(1);
     }
     if (opts.unit) el("text", { x: L - 6, y: T - 2 + 0, "text-anchor": "end" }, svg);
+    for (const m of opts.marks || []) el("line", { x1: sx(m.x), x2: sx(m.x), y1: T, y2: H - B, stroke: m.colour || css("--bad"), "stroke-width": 2, opacity: 0.55 }, svg);
     for (const s of series) {
       if (s.line) {
         el("polyline", { points: s.values.map((p) => `${sx(p.x)},${sy(p.y)}`).join(" "), fill: "none", stroke: s.colour, "stroke-width": 1.5, opacity: 0.7 }, svg);
