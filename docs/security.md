@@ -15,6 +15,15 @@ asks for, stores or transmits Roon account credentials.
 - **Roon Bridge.** Bridges need no login. The Core lists them as audio devices
   once they are on the same network.
 
+## Roon OS web interface (read-only)
+
+The **ROCK OS health** panel asks the probe to read five status pages from the Roon OS web
+interface on port 80: `/1/getstate`, `/1/temp`, `/1/datausage`, `/1/netdiag` and `/1/nethistory`.
+The probe only knows these paths, only sends `GET`, reads them one after another, and caches each
+answer for 10 seconds. The device serial number is dropped before anything reaches the browser.
+The web interface also offers actions such as reboot, reinstall or formatting storage. roocky has
+no code path to any of them.
+
 ## Rules for contributors
 
 - Never commit credentials, tokens, `.env` files, IP addresses, hostnames or

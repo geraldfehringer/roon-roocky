@@ -188,6 +188,23 @@
     <div class="readout"><span class="k">TCP connect p50 / p95</span><span class="v" id="nwTcpV">–</span><span class="s" id="nwTcpS"></span></div>
   </div>
   <svg id="nwChart" class="chart" height="180" role="img" aria-label="Round-trip times"></svg>
+
+  <h3>ROCK OS health <span class="tag">read-only</span></h3>
+  <p class="muted small">Reads the status that Roon OS shows on its own web page (port 80): system, temperature, storage, its layered network check and its minute-by-minute network history. roocky only reads these values. It cannot restart, reinstall or change anything on the ROCK.</p>
+  <div class="controls"><button id="rkRead" class="primary">Read ROCK OS status</button><span id="rkInfo" class="muted small"></span></div>
+  <div class="readouts">
+    <div class="readout"><span class="k">Roon OS / Roon</span><span class="v" id="rkVer">–</span><span class="s" id="rkVerS"></span></div>
+    <div class="readout"><span class="k">Uptime</span><span class="v" id="rkUp">–</span><span class="s" id="rkUpS"></span></div>
+    <div class="readout"><span class="k">CPU temp / clock</span><span class="v" id="rkTemp">–</span><span class="s" id="rkTempS"></span></div>
+    <div class="readout"><span class="k">Storage</span><span class="v" id="rkDisk">–</span><span class="s" id="rkDiskS"></span></div>
+    <div class="readout"><span class="k">Network outages (all history)</span><span class="v" id="rkOut">–</span><span class="s" id="rkOutS"></span></div>
+  </div>
+  <div class="grid2">
+    <div><h3>Network check</h3><div id="rkDiag" class="out muted">Not read.</div></div>
+    <div><h3>Outage windows</h3><div id="rkWin" class="out muted">Not read.</div></div>
+  </div>
+  <h3>Last 24 h · gateway ping from the ROCK</h3>
+  <svg id="rkStrip" class="chart" height="120" role="img" aria-label="Gateway round trip and loss over the last 24 hours"></svg>
 </section>
 
 <!-- SIGNAL LAB -->

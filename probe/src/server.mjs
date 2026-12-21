@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { discover, portMap, tcpRtt, ping, isPrivateIPv4 } from "./net.mjs";
 import { listLoopbacks, capture } from "./capture.mjs";
+import { readRockOS } from "./rockos.mjs";
 
 const VERSION = "1.0.0";
 const PORT = +(process.env.ROOCKY_PORT || 8686);
@@ -39,6 +40,8 @@ const routes = {
   "POST /api/ports": async (b) => exclusive(() => portMap(target(b))),
   "POST /api/tcprtt": async (b) => exclusive(() => tcpRtt(target(b), Math.min(65535, b.port | 0 || 9330), Math.min(1000, b.count || 100), Math.max(20, b.intervalMs || 100))),
   "POST /api/ping": async (b) => exclusive(() => ping(target(b), Math.min(1000, b.count || 100), Math.max(200, b.intervalMs || 200))),
+  // Read-only Roon OS status (system, temperature, storage, network check and history).
+  "POST /api/rockos": async (b) => exclusive(() => readRockOS(target(b))),
   "GET /api/alsa": async () => ({ cards: await listLoopbacks() }),
   "POST /api/capture": async (b) => exclusive(() => capture(String(b.card || "").replace(/[^A-Za-z0-9_]/g, ""), b.seconds || 10))
 };

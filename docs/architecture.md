@@ -27,6 +27,10 @@ Node.js, no runtime dependencies.
   the other end with `arecord` at exactly that format.
 - `analyze.mjs`: decodes PCM, DoP or native DSD. For the roocky tone: bit-perfect comparison with re-locking after
   breaks, discontinuity search, channel order, silence gaps. For other audio: gaps only.
+- `rockos.mjs`: read-only client for the Roon OS web interface (port 80). Fetches five status GET
+  endpoints from a fixed allowlist, one at a time with a 10 s cache, and summarises them: system and
+  versions, CPU temperature, storage, the Roon OS network check, and outage windows (minutes where every
+  gateway ping from the ROCK was lost) from its minute-by-minute network history. See `docs/security.md`.
 
 ## Bridge lab (`bridge-lab/`)
 

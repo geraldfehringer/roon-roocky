@@ -511,7 +511,8 @@
       ping: (host) => post("/api/ping", { host, count: 100, intervalMs: 200 }),
       tcp: (host, port) => post("/api/tcprtt", { host, port, count: 100, intervalMs: 100 }),
       alsa: async () => { guard(); const r = await fetch(base + "/api/alsa"); return r.json(); },
-      capture: (card, seconds) => post("/api/capture", { card, seconds })
+      capture: (card, seconds) => post("/api/capture", { card, seconds }),
+      rockos: (host) => post("/api/rockos", { host })
     };
   }
   function needProbe() { if (!S.probe) { log("warn", "This test needs the roocky probe (Docker). See Setup."); location.hash = "#network"; return false; } return true; }
@@ -572,6 +573,46 @@
     if (n.ping) series.push({ values: n.ping.samples.map((y, x) => ({ x, y })).filter((p) => p.y != null), colour: css("--ok") });
     if (n.tcp) series.push({ values: n.tcp.samples.map((y, x) => ({ x, y })).filter((p) => p.y != null), colour: css("--accent") });
     timeSeries($("nwChart"), series, { xlabel: "sample # · green ICMP · orange TCP connect", ylabel: "ms" });
+  }
+
+  // ---------------- ROCK OS health (read-only) ----------------
+  const dur = (sec) => { if (sec == null) return "–"; const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60); return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : `${m} min`; };
+  const localTime = (iso) => new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  $("rkRead").addEventListener("click", async () => {
+    if (!needProbe()) return;
+    const h = host();
+    if (!h) { log("warn", "Enter your ROCK's IP address first."); return; }
+    $("rkInfo").textContent = "Reading…"; $("rkRead").disabled = true;
+    try {
+      const r = await S.probe.rockos(h);
+      S.results.rockos = r;
+      renderRockOS(r);
+      const failed = Object.keys(r.errors || {});
+      $("rkInfo").textContent = `Read ${localTime(r.readAt)}${failed.length ? ` · not available: ${failed.join(", ")}` : ""}`;
+    } catch (e) { $("rkInfo").textContent = "Error: " + e.message; }
+    finally { $("rkRead").disabled = false; }
+  });
+  function renderRockOS(r) {
+    const sy = r.system || {};
+    $("rkVer").textContent = (sy.osVersion || "–").split(" ")[0] + " / " + (sy.roonVersion || "–").split(" ")[0];
+    $("rkVerS").textContent = [sy.model, sy.roonRunning === false ? "Roon NOT running" : null, sy.installDamaged ? "install damaged" : null, sy.storageUnmounted ? "storage unmounted" : null].filter(Boolean).join(" · ");
+    $("rkUp").textContent = dur(sy.uptimeS); $("rkUpS").textContent = sy.roonUptimeS != null ? `Roon ${dur(sy.roonUptimeS)}` : "";
+    $("rkTemp").textContent = r.temp ? `${r.temp.celsius.toFixed(0)} °C` : "–";
+    $("rkTempS").textContent = r.temp ? `${Math.round(r.temp.mhz)} of ${Math.round(r.temp.maxMhz)} MHz` : "";
+    const st = sy.internalStorage;
+    $("rkDisk").textContent = sy.data?.usedKiB != null ? `${(sy.data.usedKiB / 1048576).toFixed(1)} GB` : "–";
+    $("rkDiskS").textContent = [st ? `${st.info}${st.mounted ? "" : " (not mounted)"}` : null, sy.boot ? `boot ${(sy.boot.usedBytes / 1e9).toFixed(1)} of ${(sy.boot.sizeBytes / 1e9).toFixed(1)} GB` : null, sy.usbDrives ? `${sy.usbDrives} USB` : null].filter(Boolean).join(" · ");
+    const nd = r.netdiag;
+    $("rkDiag").innerHTML = nd ? `<b>${esc(nd.verdict?.title || "–")}</b>\n` + nd.stages.map((s) => `<span class="tag ${s.status === "ok" ? "ok" : s.status === "warn" ? "warn" : "bad"}">${esc(s.status)}</span> ${esc(s.label.padEnd(11))} ${esc(s.primary || "")}  <span class="muted">${esc(s.detail || "")}</span>`).join("\n") : "Not available.";
+    const [ifname, nh] = Object.entries(r.nethistory || {})[0] || [];
+    if (!nh) { $("rkOut").textContent = "–"; $("rkWin").textContent = "No network history."; timeSeries($("rkStrip"), [], { empty: "No network history" }); return; }
+    $("rkOut").textContent = String(nh.outages.length); $("rkOut").style.color = nh.outages.length ? css("--bad") : "";
+    $("rkOutS").textContent = `${nh.outageMinutes} min in total since ${localTime(nh.from)} · ${ifname}`;
+    $("rkWin").innerHTML = nh.outages.length ? nh.outages.slice().reverse().map((o) => `${esc(localTime(o.start))} → ${esc(localTime(o.end))}  <b>${o.minutes} min</b>${o.linkDown ? ' <span class="tag bad">link down</span>' : ' <span class="muted">link up, no traffic</span>'}`).join("\n") +
+      `\n\n${nh.partialLossSamples} minutes with partial loss · ${nh.errors} errors · ${nh.drops} drops` : "No outages recorded. Every gateway ping answered.";
+    const t0 = nh.strip24h.length ? nh.strip24h[0][0] : 0;
+    const marks = nh.strip24h.filter((x) => x[2] >= 1).map((x) => ({ x: (x[0] - t0) / 3600, colour: css("--bad") }));
+    timeSeries($("rkStrip"), [{ values: nh.strip24h.filter((x) => x[1] != null).map((x) => ({ x: (x[0] - t0) / 3600, y: x[1] })), colour: css("--ok") }], { xlabel: `hours since ${nh.strip24h.length ? localTime(new Date(t0 * 1000).toISOString()) : "–"} · red = ROCK could not reach its gateway`, ylabel: "ms", marks });
   }
 
   // ---------------- signal lab ----------------
